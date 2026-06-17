@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Conciliación IVA Compras · Tango vs ARCA</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,500;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap');
+
+  :root{
+    --paper:#EEF1F0;
+    --paper-raised:#F7F8F7;
+    --ink:#16243B;
+    --ink-soft:#586374;
+    --line:#CBD2D6;
+    --line-soft:#DEE2E4;
+    --accent:#1F6F63;
+    --accent-soft:#DCEAE6;
+    --ok:#2F7D5B;
+    --ok-soft:#E3EFE8;
+    --bad:#A6402F;
+    --bad-soft:#F3E3DF;
+    --pending:#8C939B;
+  }
+
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:var(--paper);
+    color:var(--ink);
+    font-family:'IBM Plex Sans', sans-serif;
+    -webkit-font-smoothing:antialiased;
+    line-height:1.4;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px;}
+
+  a{color:var(--accent);}
+  :focus-visible{outline:2px solid var(--accent); outline-offset:2px; border-radius:2px;}
+
+  /* ---------- Header ---------- */
+  .top{
+    display:flex;
+    justify-content:space-between;
+    align-items:flex-end;
+    flex-wrap:wrap;
+    gap:16px;
+    border-bottom:2px solid var(--ink);
+    padding-bottom:18px;
+    margin-bottom:22px;
+  }
+  .eyebrow{
+    display:block;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:11px;
+    letter-spacing:.14em;
+    text-transform:uppercase;
+    color:var(--accent);
+    margin-bottom:6px;
+  }
+  h1{
+    font-family:'Source Serif 4', serif;
+    font-weight:600;
+    font-size:32px;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .sync-block{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    color:var(--ink-soft);
+  }
+  .live-dot{
+    width:8px;height:8px;border-radius:50%;
+    background:var(--pending);
+    flex:none;
+  }
+  .live-dot.live{background:var(--ok); box-shadow:0 0 0 0 rgba(47,125,91,.5); animation:pulse 2.2s infinite;}
+  .live-dot.down{background:var(--bad);}
+  @keyframes pulse{
+    0%{box-shadow:0 0 0 0 rgba(47,125,91,.45);}
+    70%{box-shadow:0 0 0 6px rgba(47,125,91,0);}
+    100%{box-shadow:0 0 0 0 rgba(47,125,91,0);}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .live-dot.live{animation:none;}
+  }
+  .btn-refresh{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:12.5px;
+    letter-spacing:.04em;
+    background:var(--ink);
+    color:var(--paper-raised);
+    border:none;
+    padding:8px 14px;
+    border-radius:3px;
+    cursor:pointer;
+    transition:background .15s ease;
+  }
+  .btn-refresh:hover{background:var(--accent);}
+  .btn-refresh:disabled{opacity:.55; cursor:default;}
+
+  /* ---------- Tabs ---------- */
+  .tabs{display:flex; gap:6px; margin-bottom:26px; flex-wrap:wrap;}
+  .tab{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    letter-spacing:.03em;
+    background:transparent;
+    border:1px solid var(--line);
+    color:var(--ink-soft);
+    padding:7px 16px;
+    border-radius:3px;
+    cursor:pointer;
+  }
+  .tab[aria-selected="true"]{
+    background:var(--ink);
+    color:var(--paper-raised);
+    border-color:var(--ink);
+  }
+  .tab:hover:not([aria-selected="true"]){border-color:var(--ink-soft); color:var(--ink);}
+
+  /* ---------- Hero chart ---------- */
+  .hero{
+    background:var(--paper-raised);
+    border:1px solid var(--line-soft);
+    border-radius:4px;
+    padding:20px 22px 16px;
+    margin-bottom:22px;
+  }
+  .hero-head{display:flex; justify-content:space-between; align-items:baseline; flex-wrap:wrap; gap:10px; margin-bottom:14px;}
+  .hero-head h2{
+    font-family:'IBM Plex Sans', sans-serif;
+    font-size:14px;
+    font-weight:600;
+    margin:0;
+    text-transform:uppercase;
+    letter-spacing:.06em;
+    color:var(--ink-soft);
+  }
+  .legend{display:flex; gap:16px; font-size:12px; color:var(--ink-soft);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend .dot{width:8px;height:8px;border-radius:50%; display:inline-block;}
+  .legend .dot.ok{background:var(--ok);}
+  .legend .dot.bad{background:var(--bad);}
+
+  .chart{
+    position:relative;
+    height:150px;
+    display:flex;
+    align-items:flex-end;
+    gap:5px;
+    border-bottom:1px solid var(--line);
+    padding-bottom:0;
+  }
+  .threshold-line{
+    position:absolute;
+    left:0; right:0;
+    border-top:1.5px dashed var(--ink-soft);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10px;
+    color:var(--ink-soft);
+  }
+  .threshold-line span{
+    position:absolute; right:0; top:-15px;
+    background:var(--paper-raised);
+    padding-left:6px;
+  }
+  .bar-col{
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    height:100%;
+    justify-content:flex-end;
+    min-width:14px;
+  }
+  .bar{
+    width:60%;
+    min-height:3px;
+    border-radius:1px 1px 0 0;
+    transition:height .35s ease;
+  }
+  .bar.ok{background:var(--ok);}
+  .bar.bad{background:var(--bad);}
+  .bar.pending{background:var(--line);}
+  .bar-label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:9.5px;
+    color:var(--ink-soft);
+    margin-top:6px;
+    writing-mode:horizontal-tb;
+  }
+
+  /* ---------- Stat cards ---------- */
+  .stats{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:1px;
+    background:var(--line);
+    border:1px solid var(--line);
+    border-radius:4px;
+    overflow:hidden;
+    margin-bottom:26px;
+  }
+  .stat{
+    background:var(--paper-raised);
+    padding:16px 18px;
+  }
+  .stat .label{
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    letter-spacing:.06em;
+    text-transform:uppercase;
+    color:var(--ink-soft);
+    display:block;
+    margin-bottom:6px;
+  }
+  .stat .value{
+    font-family:'Source Serif 4', serif;
+    font-size:24px;
+    font-weight:600;
+  }
+  .stat .value.bad{color:var(--bad);}
+  .stat .value.ok{color:var(--ok);}
+
+  @media (max-width:760px){
+    .stats{grid-template-columns:repeat(2,1fr);}
+  }
+
+  /* ---------- Ledger table ---------- */
+  .ledger{margin-bottom:18px;}
+  .table-scroll{overflow-x:auto; border:1px solid var(--line); border-radius:4px;}
+  table{
+    width:100%;
+    border-collapse:collapse;
+    font-family:'IBM Plex Mono', monospace;
+    font-size:13px;
+    background:var(--paper-raised);
+    min-width:920px;
+  }
+  thead th{
+    position:sticky; top:0;
+    background:var(--ink);
+    color:var(--paper-raised);
+    font-family:'IBM Plex Sans', sans-serif;
+    font-weight:600;
+    font-size:11px;
+    letter-spacing:.04em;
+    text-transform:uppercase;
+    text-align:right;
+    padding:10px 12px;
+    white-space:nowrap;
+  }
+  thead th:first-child, thead th:nth-child(2){text-align:left;}
+  thead th .sub{display:block; font-weight:400; opacity:.75; text-transform:none; font-size:10px; letter-spacing:0;}
+  tbody td{
+    padding:9px 12px;
+    text-align:right;
+    border-bottom:1px solid var(--line-soft);
+    white-space:nowrap;
+    font-variant-numeric:tabular-nums;
+  }
+  tbody td:first-child, tbody td:nth-child(2){text-align:left; font-family:'IBM Plex Sans', sans-serif; font-weight:500;}
+  tbody tr:nth-child(even){background:rgba(0,0,0,.015);}
+  tbody tr:hover{background:var(--accent-soft);}
+  tbody tr.pending td{color:var(--pending); font-style:italic;}
+  td.diff-pos{color:var(--bad);}
+  td.diff-zero{color:var(--ink-soft);}
+
+  .stamp{
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:3px 10px;
+    border:3px double currentColor;
+    border-radius:4px;
+    transform:rotate(-4deg);
+    font-family:'IBM Plex Mono', monospace;
+    font-size:10.5px;
+    font-weight:700;
+    letter-spacing:.1em;
+    text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .stamp.ok{color:var(--ok);}
+  .stamp.bad{color:var(--bad);}
+  .stamp.pending{color:var(--pending); border-style:dashed; border-width:1.5px; opacity:.8; transform:rotate(0);}
+
+  .error-banner{
+    margin:14px 2px 0;
+    padding:12px 14px;
+    background:var(--bad-soft);
+    border:1px solid var(--bad);
+    border-radius:4px;
+    color:var(--bad);
+    font-size:13.5px;
+  }
+  .error-banner button{
+    margin-left:10px;
+    background:none;
+    border:1px solid var(--bad);
+    color:var(--bad);
+    padding:3px 10px;
+    border-radius:3px;
+    font-size:12px;
+    cursor:pointer;
+  }
+
+  .skeleton-row td{color:transparent;}
+  .skeleton-row{position:relative;}
+  .skeleton-row::after{
+    content:"";
+    position:absolute; inset:6px 12px;
+    background:linear-gradient(90deg, var(--line-soft) 25%, var(--line) 37%, var(--line-soft) 63%);
+    background-size:400% 100%;
+    animation:shimmer 1.4s ease infinite;
+    border-radius:2px;
+  }
+  @keyframes shimmer{0%{background-position:100% 0;}100%{background-position:0 0;}}
+  @media (prefers-reduced-motion: reduce){
+    .skeleton-row::after{animation:none;}
+  }
+
+  .foot{
+    display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px;
+    margin-top:18px;
+    font-size:12px;
+    color:var(--ink-soft);
+  }
+  .foot .muted{color:var(--pending);}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="title-block">
+      <span class="eyebrow">Control de carga · Tango Gestión vs ARCA</span>
+      <h1>Conciliación IVA Compras</h1>
+    </div>
+    <div class="sync-block">
+      <span class="live-dot" id="liveDot"></span>
+      <span id="syncStatus">Conectando con Drive…</span>
+      <button id="refreshBtn" class="btn-refresh" type="button">↻ Actualizar</button>
+    </div>
+  </header>
+
+  <nav class="tabs" id="tabs" role="tablist" aria-label="Seleccionar año"></nav>
+
+  <section class="hero" aria-label="Dispersión mensual respecto al umbral de tolerancia">
+    <div class="hero-head">
+      <h2>Dispersión vs. umbral de tolerancia (1%)</h2>
+      <div class="legend">
+        <span><i class="dot ok"></i>Dentro de tolerancia</span>
+        <span><i class="dot bad"></i>Fuera de tolerancia</span>
+      </div>
+    </div>
+    <div class="chart" id="chart"></div>
+  </section>
+
+  <section class="stats" id="stats"></section>
+
+  <section class="ledger">
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Período</th>
+            <th>Últ. control</th>
+            <th>ARCA $</th>
+            <th>ARCA #</th>
+            <th>Tango $</th>
+            <th>Tango #</th>
+            <th>Dif. $<span class="sub">ARCA−Tango</span></th>
+            <th>Dif. #</th>
+            <th>Ratio<span class="sub">Tango/ARCA</span></th>
+            <th>Dispersión</th>
+            <th>Estado</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <p class="error-banner" id="errorBanner" hidden></p>
+  </section>
+
+  <footer class="foot">
+    <span>Fuente: <a href="https://docs.google.com/spreadsheets/d/11nVIckhuO2xSPnyRfuWB5K-YHSgrFc711Rtf50kEtTM/edit" target="_blank" rel="noopener">CONCILIACION IVA COMPRAS</a> en Google Drive</span>
+    <span class="muted">Montos en pesos argentinos (ARS) · Tolerancia: dispersión ≤ 1%</span>
+  </footer>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxSsE1qqyRjXsb2ht6xgIiE63dBKJYk7wIuvKdImru16YgEVlyXLRFKEgeIvpUEpOGZqA/exec";
+  var TOLERANCE = 0.01;
+  var AUTO_REFRESH_MS = 30 * 1000;
+
+  var cache = {};
+  var years = [];
+  var currentYear = String(new Date().getFullYear());
+  var loading = false;
+
+  var els = {
+    tabs: document.getElementById("tabs"),
+    chart: document.getElementById("chart"),
+    stats: document.getElementById("stats"),
+    tbody: document.getElementById("tbody"),
+    syncStatus: document.getElementById("syncStatus"),
+    liveDot: document.getElementById("liveDot"),
+    refreshBtn: document.getElementById("refreshBtn"),
+    errorBanner: document.getElementById("errorBanner")
+  };
+
+  function fmtMoney(n){
+    return n.toLocaleString("es-AR", {style:"currency", currency:"ARS", minimumFractionDigits:2, maximumFractionDigits:2});
+  }
+  function fmtInt(n){ return n.toLocaleString("es-AR"); }
+  function fmtPct(n){ return (n*100).toLocaleString("es-AR", {minimumFractionDigits:2, maximumFractionDigits:2}) + "%"; }
+
+  function fetchJSON(year){
+    var url = SCRIPT_URL + "?year=" + encodeURIComponent(year) + "&_=" + Date.now();
+    return fetch(url).then(function(res){
+      if(!res.ok){ throw new Error("HTTP " + res.status); }
+      return res.json();
+    }).then(function(json){
+      if(json && json.error){ throw new Error(json.error); }
+      return json;
+    });
+  }
+
+  function computeRow(r){
+    var periodo = r[0] || "";
+    var fecha = r[1] || "";
+    var arcaAmt = Number(r[2]) || 0;
+    var arcaCnt = Number(r[3]) || 0;
+    var tangoAmt = Number(r[4]) || 0;
+    var tangoCnt = Number(r[5]) || 0;
+    var hasData = !(arcaAmt === 0 && arcaCnt === 0 && tangoAmt === 0 && tangoCnt === 0);
+    var ratio = null, dispersion = null, tolerable = null;
+    if(hasData && arcaAmt !== 0){
+      ratio = tangoAmt / arcaAmt;
+      dispersion = Math.abs(ratio - 1);
+      tolerable = dispersion <= TOLERANCE;
+    }
+    return {
+      periodo: periodo, fecha: fecha,
+      arcaAmt: arcaAmt, arcaCnt: arcaCnt,
+      tangoAmt: tangoAmt, tangoCnt: tangoCnt,
+      diffAmt: arcaAmt - tangoAmt,
+      diffCnt: arcaCnt - tangoCnt,
+      ratio: ratio, dispersion: dispersion, tolerable: tolerable,
+      hasData: hasData
+    };
+  }
+
+  function setSync(ok){
+    var now = new Date();
+    els.liveDot.className = "live-dot " + (ok ? "live" : "down");
+    if(ok){
+      els.syncStatus.textContent = "Sincronizado a las " + now.toLocaleTimeString("es-AR");
+    }
+  }
+
+  function setLoading(isLoading, silent){
+    loading = isLoading;
+    els.refreshBtn.disabled = isLoading;
+    if(isLoading && !silent){
+      els.syncStatus.textContent = "Sincronizando con Drive…";
+      els.liveDot.className = "live-dot";
+      renderSkeleton();
+    }
+  }
+
+  function showError(msg){
+    if(!msg){
+      els.errorBanner.hidden = true;
+      els.errorBanner.innerHTML = "";
+      return;
+    }
+    els.errorBanner.hidden = false;
+    els.errorBanner.textContent = msg;
+    var btn = document.createElement("button");
+    btn.type = "button";
+    btn.textContent = "Reintentar";
+    btn.onclick = function(){ fetchYear(currentYear); };
+    els.errorBanner.appendChild(btn);
+  }
+
+  function renderSkeleton(){
+    var rowsHtml = "";
+    for(var k = 0; k < 6; k++){
+      rowsHtml += '<tr class="skeleton-row"><td colspan="11">&nbsp;</td></tr>';
+    }
+    els.tbody.innerHTML = rowsHtml;
+  }
+
+  function renderTabs(){
+    var list = years.length ? years.slice() : [currentYear];
+    els.tabs.innerHTML = "";
+    list.forEach(function(y){
+      var btn = document.createElement("button");
+      btn.className = "tab";
+      btn.type = "button";
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", y === currentYear ? "true" : "false");
+      btn.textContent = y;
+      btn.onclick = function(){ selectYear(y); };
+      els.tabs.appendChild(btn);
+    });
+  }
+
+  function selectYear(y){
+    if(y === currentYear && cache[y]){ return; }
+    currentYear = y;
+    renderTabs();
+    if(cache[y]){
+      renderAll(cache[y]);
+    } else {
+      fetchYear(y);
+    }
+  }
+
+  function renderHero(rows){
+    var maxDisp = 0.015;
+    rows.forEach(function(r){
+      if(r.hasData && r.dispersion !== null){ maxDisp = Math.max(maxDisp, r.dispersion); }
+    });
+    var scale = maxDisp * 1.15;
+    var thresholdPct = Math.min((TOLERANCE / scale) * 100, 96);
+
+    var html = '<div class="threshold-line" style="bottom:' + thresholdPct.toFixed(2) + '%"><span>1%</span></div>';
+    rows.forEach(function(r){
+      var cls = "pending", h = "3px";
+      if(r.hasData && r.dispersion !== null){
+        cls = r.tolerable ? "ok" : "bad";
+        h = Math.max(3, Math.min(r.dispersion / scale, 1) * 100) + "%";
+      }
+      var label = r.periodo ? r.periodo.slice(5) : "";
+      html += '<div class="bar-col"><div class="bar ' + cls + '" style="height:' + h + '" title="' +
+              r.periodo + (r.hasData ? (": " + fmtPct(r.dispersion)) : ": sin datos") +
+              '"></div><div class="bar-label">' + label + '</div></div>';
+    });
+    els.chart.innerHTML = html;
+  }
+
+  function renderStats(rows){
+    var withData = rows.filter(function(r){ return r.hasData; });
+    var noTolerable = withData.filter(function(r){ return r.tolerable === false; }).length;
+    var avgDisp = withData.length ? withData.reduce(function(a,r){ return a + r.dispersion; }, 0) / withData.length : 0;
+    var diffAcum = withData.reduce(function(a,r){ return a + r.diffAmt; }, 0);
+    var lastChecked = "—";
+    for(var i = withData.length - 1; i >= 0; i--){
+      if(withData[i].fecha){ lastChecked = withData[i].fecha; break; }
+    }
+
+    var cards = [
+      {label:"Meses cargados", value: withData.length + " / " + rows.length},
+      {label:"Meses fuera de tolerancia", value: noTolerable, cls: noTolerable > 0 ? "bad" : "ok"},
+      {label:"Dispersión promedio", value: withData.length ? fmtPct(avgDisp) : "—", cls: withData.length && avgDisp > TOLERANCE ? "bad" : "ok"},
+      {label:"Diferencia acumulada (ARCA−Tango)", value: withData.length ? fmtMoney(diffAcum) : "—"}
+    ];
+
+    els.stats.innerHTML = cards.map(function(c){
+      return '<div class="stat"><span class="label">' + c.label + '</span><span class="value' +
+             (c.cls ? " " + c.cls : "") + '">' + c.value + '</span></div>';
+    }).join("");
+  }
+
+  function renderTable(rows){
+    els.tbody.innerHTML = rows.map(function(r){
+      if(!r.hasData){
+        return '<tr class="pending">' +
+          '<td>' + r.periodo + '</td><td>—</td><td colspan="7">Pendiente de carga</td>' +
+          '<td><span class="stamp pending">Pendiente</span></td></tr>';
+      }
+      var diffCls = r.diffAmt > 0 ? "diff-pos" : "diff-zero";
+      var stamp = r.tolerable
+        ? '<span class="stamp ok">Conforme</span>'
+        : '<span class="stamp bad">Revisar</span>';
+      return '<tr>' +
+        '<td>' + r.periodo + '</td>' +
+        '<td>' + (r.fecha || "—") + '</td>' +
+        '<td>' + fmtMoney(r.arcaAmt) + '</td>' +
+        '<td>' + fmtInt(r.arcaCnt) + '</td>' +
+        '<td>' + fmtMoney(r.tangoAmt) + '</td>' +
+        '<td>' + fmtInt(r.tangoCnt) + '</td>' +
+        '<td class="' + diffCls + '">' + fmtMoney(r.diffAmt) + '</td>' +
+        '<td class="' + diffCls + '">' + fmtInt(r.diffCnt) + '</td>' +
+        '<td>' + fmtPct(r.ratio) + '</td>' +
+        '<td>' + fmtPct(r.dispersion) + '</td>' +
+        '<td>' + stamp + '</td>' +
+        '</tr>';
+    }).join("");
+  }
+
+  function renderAll(rows){
+    renderHero(rows);
+    renderStats(rows);
+    renderTable(rows);
+  }
+
+  function fetchYear(year, opts){
+    opts = opts || {};
+    if(loading && !opts.silent){ return; }
+    setLoading(true, opts.silent);
+    showError(null);
+
+    fetchJSON(year).then(function(json){
+      if(Array.isArray(json.years) && json.years.length){ years = json.years; }
+      var rawRows = Array.isArray(json.rows) ? json.rows : [];
+
+      if(rawRows.length === 0 && years.length && years.indexOf(year) === -1){
+        var fallback = years[years.length - 1];
+        if(fallback && fallback !== year){
+          setLoading(false, opts.silent);
+          fetchYear(fallback, opts);
+          return;
+        }
+      }
+
+      cache[year] = rawRows.map(computeRow);
+      currentYear = year;
+      renderTabs();
+      renderAll(cache[year]);
+      setSync(true);
+      setLoading(false, opts.silent);
+    }).catch(function(err){
+      console.error(err);
+      setSync(false);
+      setLoading(false, opts.silent);
+      if(cache[currentYear]){
+        renderAll(cache[currentYear]);
+      }
+      showError("No pudimos sincronizar los datos. Revisá la conexión e intentá de nuevo.");
+    });
+  }
+
+  els.refreshBtn.addEventListener("click", function(){
+    delete cache[currentYear];
+    fetchYear(currentYear);
+  });
+
+  renderTabs();
+  fetchYear(currentYear);
+  setInterval(function(){ fetchYear(currentYear, {silent:true}); }, AUTO_REFRESH_MS);
+
+})();
+</script>
+</body>
+</html>
